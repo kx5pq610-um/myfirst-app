@@ -1,0 +1,77 @@
+.model-workbench.beginner header{padding:8px 18px;background:#fff}
+.beginner .model-workspace{grid-template-columns:minmax(0,1fr) clamp(344px,32vw,410px)}
+.beginner .model-stage{display:flex;flex-direction:column;background:#e5e9e6}
+.beginner .model-canvas{position:relative;flex:1;min-height:0}
+.beginner .model-canvas canvas{position:absolute;inset:0}
+.beginner .model-tools{background:#fff;padding:14px 16px;gap:10px}
+.middle-heart{display:grid;gap:12px;color:#1e3f48}
+.middle-heart nav,.lesson-move,.heart-display,.heart-playback{display:flex;gap:6px;align-items:center}
+.middle-heart nav button,.lesson-move button,.heart-display button,.heart-playback button{flex:auto;font-weight:600;padding:8px 5px;font-size:14px;min-height:44px}
+.middle-heart h3{margin:0;font-weight:700;font-size:clamp(16px,1.4vw,19px);line-height:1.5}
+.pump-map{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pump-map>div{display:grid;text-align:center;gap:6px;font-size:14px;color:var(--ink)}
+.oxygen-poor{--ink:#145580;--tint:#e8f4ff;--line:#85b5da}
+.oxygen-rich{--ink:#982c3b;--tint:#fff0ec;--line:#e4a099}
+.model-workbench .pump-map button{position:relative;padding:6px 2px;display:grid;line-height:1.35;color:var(--ink);background:var(--tint);border:1px solid var(--line);justify-items:center}
+.model-workbench .pump-map button[aria-pressed=true],.destination[data-current=true]{background:var(--ink);color:white;box-shadow:0 0 0 2px white,0 0 0 4px var(--ink)}
+.pump-map button span{font-size:13px}
+.pump-map button span:first-child{font-size:11px;letter-spacing:.08em}
+.pump-map button strong{font-size:21px;font-weight:700;letter-spacing:.06em}
+.pump-map button+button{margin-top:14px}
+.pump-map button+button:before{content:'↓';position:absolute;top:-22px;line-height:20px;font-size:18px;color:var(--ink);font-weight:bold}
+.destination{padding:4px;border-radius:6px;background:var(--tint);font-weight:700}
+.heart-instruction,.loops{background:#eff6f3;padding:10px 12px;border-radius:10px}
+.heart-instruction{min-height:108px}
+.heart-instruction strong{font-size:16px}
+.middle-heart p,.beginner .model-tools>p{font-size:14px;line-height:1.6;margin:2px 0}
+.heart-display,.heart-playback{justify-content:center;flex-wrap:wrap}
+.heart-display button,.heart-playback button{flex:0 1 auto;padding:7px 12px}
+.heart-display{padding:10px 6px 0}
+.heart-playback{padding:8px}
+.heart-key{text-align:center;font-size:14px;padding:0 6px 6px}
+.heart-key b{display:inline-block;margin:0 7px;color:var(--ink)}
+.heart-key span{display:block;font-size:12px}
+.pulse-note{font-size:15px;font-weight:600;text-align:center;line-height:1.5}
+.beginner .heart-chamber-label{padding:6px 10px;font-size:16px;min-height:44px;color:#174b73}
+.beginner .heart-chamber-label:nth-child(n+3){color:#952838}
+.beginner .heart-chamber-label.selected{color:#fff;background:#245967;box-shadow:0 0 0 2px #fff}
+.beginner .heart-chamber-label[hidden]{display:none}
+.beginner button:focus-visible{outline:3px solid #ad6700;outline-offset:2px}
+@media(max-width:900px){
+ .beginner .heart-chamber-label{padding:4px 6px;font-size:14px}
+ .heart-display button,.heart-playback button{font-size:13px;padding:6px 8px}
+}
+@media(max-width:700px){
+ .model-workbench.beginner header{padding:5px 10px}
+ .beginner header span{display:none}
+ .beginner .model-stage{height:48dvh;min-height:345px}
+ .beginner .model-tools{padding:10px 12px}
+ .beginner .model-tools .model-primary{position:static}
+ .heart-display,.heart-playback{padding:4px}
+ .beginner .heart-chamber-label{font-size:13px;padding:4px;min-height:40px}
+ .heart-key{font-size:12px}
+ .pulse-note{font-size:13px}
+ .middle-heart nav button{font-size:13px}
+}
+.chamber-pin{position:absolute;width:11px;height:11px;border-radius:50%;border:2px solid white;box-shadow:0 1px 4px #16364788;transform:translate(-50%,-50%);pointer-events:none}
+.model-workbench.beginner button:not([aria-pressed=true]):not(.model-primary):not(.heart-chamber-label):not(.pump-map button){border:1px solid #b8cbd0;background:white}
+.model-workbench.beginner .model-primary{background:#275e68;color:white}
+.model-workbench.beginner button:hover{filter:brightness(.96)}
+.beginner .heart-chamber-label[aria-pressed=false]{background:#fffffff5;border:2px solid}
+.beginner .heart-chamber-label.selected{border:2px solid white}
+.pulse-note{min-height:23px}
+@media(max-width:430px){.heart-playback button{font-size:12px;padding:5px}.beginner .heart-playback{gap:3px}}
+/* Keep the entire diagram in one scroll area on short classroom screens. */
+.learning-panel.heart-lesson-panel{display:block;overflow-y:auto;scrollbar-width:thin;scroll-padding-top:56px}
+.heart-lesson-panel .learning-header{position:sticky;top:0;background:white;z-index:2;padding:8px 16px;align-items:center}
+.heart-lesson-panel .learning-header p,.heart-lesson-panel .learning-header .eyebrow{display:none}
+.heart-lesson-panel .learning-header h2{font-size:18px;margin:0}
+.heart-lesson-panel .learning-scroll{overflow:visible;padding-top:8px}
+.heart-lesson-panel .school-topic-nav{max-height:none}
+.heart-lesson-panel .pump-diagram{max-height:min(400px,calc(100dvh - 210px))}
+@media(max-height:720px){.learning-panel.heart-lesson-panel{top:14px;bottom:14px;z-index:45}}
+.pump-stage{flex:1;min-height:0;display:grid;place-items:center}
+.pump-stage .organ-diagram{width:100%;height:100%;margin:0;min-height:0;position:absolute;inset:0;background:#e5e9e6}
+.pump-stage{position:relative}
+.beginner .model-canvas[hidden]{display:none}
+@media(max-width:1024px){.beginner .heart-display button{font-size:12px;padding:4px 6px}}

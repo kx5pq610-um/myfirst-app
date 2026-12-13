@@ -68,6 +68,14 @@ function writeModel(prefix, parts, simplify) {
  return { parts: packedParts, chunks, triangles };
 }
 
+// Medial view of the right nasal cavity. Store separately to avoid a whole-body download.
+const noseIds=['FJ2554','FJ2558','FJ3199','FJ3369','FJ3375','FJ3378','FJ3379'];
+const nose=writeModel('detail-nose',atlas.parts.filter(p=>noseIds.includes(p.id)),()=>false);
+assert.equal(nose.parts.length,noseIds.length);
+fs.writeFileSync(new URL('detail-nose.json',models),JSON.stringify(nose));
+console.log('nose',nose.triangles,nose.chunks[0].gzipBytes);
+if(process.argv.includes('--nose-only'))process.exit(0);
+
 const eye = writeModel('detail-eye', organParts(atlas, 'eye'), () => false);
 const heart = writeModel('detail-heart', organParts(atlas, 'heart'), () => false);
 const protectedParts = new Set([...eye.parts, ...heart.parts].map(part => part.id));

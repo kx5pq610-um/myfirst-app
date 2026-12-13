@@ -2,7 +2,7 @@ import type {Atlas,Concept,SystemId} from './anatomy';
 
 /** Use source organ membership, including internal walls and vessels. */
 const ORGAN_NAMES=[
- 'heart','right lung','left lung','liver','brain','right eye','left eye',
+ 'heart','right lung','left lung','liver','brain','right eye','left eye','nose',
  'right kidney','left kidney','stomach','small intestine','large intestine',
  'pancreas','spleen','urinary bladder','esophagus','trachea','diaphragm',
  'right ureter','left ureter','urethra','spinal cord','external ear',

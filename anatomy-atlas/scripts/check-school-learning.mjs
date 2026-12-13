@@ -5,7 +5,7 @@ import {SCHOOL_TOPICS,SCHOOL_LEVELS,observationIds,curriculumRelation} from '../
 const atlas=JSON.parse(readFileSync(new URL('../public/models/atlas.json',import.meta.url)));
 const names=new Map(atlas.concepts.map(c=>[c.name.toLowerCase(),c]));
 const parts=new Set(atlas.parts.map(p=>p.id));
-assert.equal(Object.keys(SCHOOL_TOPICS).length,12);
+assert.equal(Object.keys(SCHOOL_TOPICS).length,13);
 for(const level of SCHOOL_LEVELS)assert.ok(Object.values(SCHOOL_TOPICS).some(t=>t.levels.includes(level.id)));
 for(const [id,t] of Object.entries(SCHOOL_TOPICS)){
  assert.ok(t.goal&&t.question&&t.answer&&t.essential.length&&t.observations.length,id);
@@ -41,4 +41,28 @@ assert.deepEqual(observationIds(atlas,['not a real structure']),[]);
 assert.deepEqual(observationIds(atlas,['liver','liver']),observationIds(atlas,['liver']));
 const liverIds=observationIds(atlas,['liver','hepatic portal vein','hepatic artery','hepatic vein']);
 assert.ok(liverIds.length>observationIds(atlas,['liver']).length,'Show blood vessels as well as the liver');
-console.log('School learning: 12 topics, 3 levels, all observation targets and curriculum boundaries validated.');
+console.log('School learning: 13 topics, 3 levels, all observation targets and curriculum boundaries validated.');
+
+const {senses}=await import('../app/sense-data.ts');
+for(const [kind,lesson] of Object.entries(senses)){
+ assert.ok(SCHOOL_TOPICS[kind].levels.includes('middle'));
+ assert.equal(lesson.quiz.length,3);
+ assert.equal(lesson.labels.at(-1).job,'信号を脳へ');
+ for(const [question,answer,hint] of lesson.quiz)assert.ok(lesson.labels[answer]&&question&&hint);
+ for(const point of [...lesson.path,...lesson.signal,...lesson.labels.map(l=>l.point)])assert.ok(point.length===3&&point.every(Number.isFinite));
+ assert.deepEqual(lesson.path.at(-1),lesson.signal[0]);
+ const preview=readFileSync(new URL('../public/lesson-previews/middle-'+kind+'.png',import.meta.url));
+ assert.equal(preview.toString('ascii',1,4),'PNG');
+}
+const nose=JSON.parse(readFileSync(new URL('../public/models/detail-nose.json',import.meta.url)));
+const raw=readFileSync(new URL('../public/models/detail-nose-0.bin',import.meta.url));
+const gzip=readFileSync(new URL('../public/models/detail-nose-0.bin.gz',import.meta.url));
+assert.equal(raw.length,nose.chunks[0].bytes);
+assert.ok(gunzipSync(gzip).equals(raw));
+for(const part of nose.parts){
+ const original=atlas.parts.find(p=>p.id===part.id);
+ assert.equal(original.vertexCount,part.vertexCount);
+ assert.equal(original.indexCount,part.indexCount);
+ assert.ok(part.indices+4*part.indexCount<=raw.length);
+}
+console.log('PASS: sensory routes, nine quiz answers, previews, and nose mesh data.');

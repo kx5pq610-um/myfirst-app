@@ -44,6 +44,13 @@ export function createHeartFlow(scene:T.Scene,host:HTMLElement,onChamber:(id:str
  const bead=new T.Mesh(new T.SphereGeometry(.036,12,8),new T.MeshBasicMaterial({color:'#267bb8',depthTest:false}));bead.renderOrder=13;group.add(bead);
  const layer=document.createElement('div');layer.className='heart-label-layer';host.appendChild(layer);
  const labels=[...CHAMBERS.map((c,i)=>{const el=document.createElement('button');el.textContent=c.name;el.className='heart-chamber-label';el.style.borderColor=c.color;el.setAttribute('aria-label',`${c.name}：${c.role}`);el.onclick=()=>onChamber(c.id);layer.appendChild(el);return {el,point:landmarks.chambers[i].clone()};}),...[{text:'肺でガス交換',point:lung},{text:'全身へ酸素を届ける',point:body}].map(item=>{const el=document.createElement('span');el.textContent=item.text;el.className='heart-route-label';layer.appendChild(el);return {el,point:item.point};})];
+ // Aim the leaders at exposed areas of the cut, away from the overlapping centres.
+ const labelOffsets=[[-.04,.34,0],[0,-.03,0],[.20,.31,0],[.06,-.03,0]];
+ const pins=landmarks.chambers.map((point,i)=>{
+  const el=document.createElement('span');el.className='chamber-pin';el.style.backgroundColor=CHAMBERS[i].color;
+  layer.appendChild(el);
+  return {el,anchor:point.clone().add(new T.Vector3(...labelOffsets[i]))};
+ });
  const leaderGeometry=new T.BufferGeometry();leaderGeometry.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(24),3));
  const leaders=new T.LineSegments(leaderGeometry,new T.LineBasicMaterial({color:'#586f76',transparent:true,opacity:.65,depthTest:false}));leaders.frustumCulled=false;leaders.renderOrder=14;scene.add(leaders);
  const vesselNames=['大静脈','三尖弁','肺動脈弁・肺動脈','','肺静脈','僧帽弁','大動脈弁・大動脈',''];
@@ -53,21 +60,47 @@ export function createHeartFlow(scene:T.Scene,host:HTMLElement,onChamber:(id:str
  const oxygenated=new T.Color('#de4750'),deoxygenated=new T.Color('#863b49');
  const projected=new T.Vector3(),sample=new T.Vector3();
  return {
-  update(camera:T.Camera,visible:boolean,step:number,progress:number,coupled:boolean,running:boolean,beat:Beat,dt:number,bpm:number,showFlow:boolean,transform:(p:T.Vector3,chamber:number)=>T.Vector3,scope:'heart'|'all'='all',xray=true,selected='',labelsVisible=true){
+  // A fingertip can cover the entire visible portion of the left atrium.
+  pickPin(x:number,y:number){
+   if(layer.hidden)return;
+   let nearest=19,selected:string|undefined;
+   pins.forEach(({el},i)=>{
+    if(el.hidden)return;
+    const rect=el.getBoundingClientRect();
+    const d=Math.hypot(x-rect.x-rect.width/2,y-rect.y-rect.height/2);
+    if(d<nearest){nearest=d;selected=CHAMBERS[i].id;}
+   });
+   return selected;
+  },
+  update(camera:T.Camera,visible:boolean,step:number,progress:number,coupled:boolean,running:boolean,beat:Beat,dt:number,bpm:number,showFlow:boolean,transform:(p:T.Vector3,chamber:number)=>T.Vector3,scope:'heart'|'all'='all',xray=true,selected='',labelsVisible=true,beginner=false){
    group.visible=visible&&showFlow;leaders.visible=visible&&labelsVisible;layer.hidden=!visible||!labelsVisible;if(!visible)return;
    const width=host.clientWidth,height=host.clientHeight;
    // Follow the same deformation as the tissue, including each valve anchor.
    const placed:{x:number;y:number}[]=[],leaderPositions=leaderGeometry.getAttribute('position');
    labels.forEach(({el,point},i)=>{
-    const anchor=i<4?sample.copy(transform(point,i)):sample.copy(point);projected.copy(anchor).project(camera);
-    const hidden=projected.z>1||projected.z< -1||(i>=4&&(!showFlow||scope==='heart'));
+    const anchor=i<4?sample.copy(transform(beginner?pins[i].anchor:point,i)):sample.copy(point);projected.copy(anchor).project(camera);
+    const hidden=(beginner&&(Math.abs(projected.x)>1||Math.abs(projected.y)>1))||projected.z>1||projected.z< -1||(i>=4&&(!showFlow||scope==='heart'));
     el.hidden=hidden;
     let x=(projected.x*.5+.5)*width+(i<4?[-65,-58,70,65][i]:0),y=(-projected.y*.5+.5)*height+(i<4?[-30,35,-48,45][i]:0);
     x=Math.max(58,Math.min(width-58,x));y=Math.max(24,Math.min(height-68,y));
-    if(i<4){for(let tries=0;tries<5&&placed.some(p=>Math.abs(p.x-x)<100&&Math.abs(p.y-y)<35);tries++)y=Math.max(24,Math.min(height-68,y+38));placed.push({x,y});}
+    if(i<4){
+     const pin=pins[i].el;
+     pin.hidden=!beginner||hidden;
+     if(!pin.hidden){
+      pin.style.left=`${(projected.x*.5+.5)*width}px`;
+      pin.style.top=`${(-projected.y*.5+.5)*height}px`;
+     }
+     el.setAttribute('aria-pressed',String(CHAMBERS[i].id===selected));
+    }
+    if(beginner&&i<4){
+     const inset=Math.max(width<500?37:54,width*.5-height*.54);
+     const reverse=camera.matrixWorld.elements[0]<0;
+     x=(i<2)!==reverse?inset:width-inset;
+     y=height*(i%2===0?.26:.72);
+    }else if(i<4){for(let tries=0;tries<5&&placed.some(p=>Math.abs(p.x-x)<100&&Math.abs(p.y-y)<35);tries++)y=Math.max(24,Math.min(height-68,y+38));placed.push({x,y});}
     el.style.left=`${x}px`;el.style.top=`${y}px`;
     el.classList.toggle('selected',i<4&&CHAMBERS[i].id===selected);
-    el.classList.toggle('active',coupled?(beat.stage===0?i===0||i===2:beat.stage===1||beat.stage===2?i===1||i===3:false):i===FLOW_STEPS[step].chamber);
+    el.classList.toggle('active',beginner?false:coupled?(beat.stage===0?i===0||i===2:beat.stage===1||beat.stage===2?i===1||i===3:false):i===FLOW_STEPS[step].chamber);
     if(i<4){leaderPositions.setXYZ(i*2,anchor.x,anchor.y,anchor.z);projected.set(x/width*2-1,1-y/height*2,projected.z).unproject(camera);leaderPositions.setXYZ(i*2+1,hidden?anchor.x:projected.x,hidden?anchor.y:projected.y,hidden?anchor.z:projected.z);}
    });leaderPositions.needsUpdate=true;
    if(!showFlow){vessel.hidden=true;return;}
@@ -78,7 +111,7 @@ export function createHeartFlow(scene:T.Scene,host:HTMLElement,onChamber:(id:str
     const gate=i===1||i===5?beat.avOpen:i===2||i===6?beat.outletOpen:true;
     const window=heartFlowWindow(i,scope);mesh.visible=coupled&&gate&&!!window;mesh.material.depthTest=!xray;if(running&&gate)offsets[i]=(offsets[i]+dt*bpm/60*(i===1||i===5?1.25:i===2||i===6?1.45:.4))%1;
     for(let j=0;j<mesh.count;j++){
-     const t=(offsets[i]+j/mesh.count)%1,routeT=window?window[0]+t*(window[1]-window[0]):0;curves[i].getPoint(routeT,point);curves[i].getTangent(routeT,tangent).normalize();dummy.position.copy(point);dummy.quaternion.setFromUnitVectors(up,tangent);dummy.rotateY(j*.8+offsets[i]*3);dummy.scale.setScalar(1);dummy.updateMatrix();mesh.setMatrixAt(j,dummy.matrix);
+     const t=(offsets[i]+j/mesh.count)%1,routeT=window?window[0]+t*(window[1]-window[0]):0;curves[i].getPoint(routeT,point);curves[i].getTangent(routeT,tangent).normalize();dummy.position.copy(point);dummy.quaternion.setFromUnitVectors(up,tangent);dummy.rotateY(j*.8+offsets[i]*3);dummy.scale.setScalar(beginner?1.65:1);dummy.updateMatrix();mesh.setMatrixAt(j,dummy.matrix);
      color.set(i<3||i===7?'#863b49':'#de4750');if(i===3||i===7)color.lerp(i===3?oxygenated:deoxygenated,t);mesh.setColorAt(j,color);
     }mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
    });

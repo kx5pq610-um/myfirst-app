@@ -22,7 +22,7 @@ const PATH_LENGTH=6;
 const GROUPS:Record<string,EarGroup>={OE000:'cochlea',OE001:'vestibule',OE002:'ossicles',OE003:'ossicles',OE004:'ossicles',OE007:'nerve',OE008:'drum',OE009:'canal'};
 const COLORS:Record<EarGroup,string>={canal:'#aabbb9',drum:'#daccc5',ossicles:'#eadcc5',cochlea:'#c99780',nerve:'#d5b76c',brain:'#b8a5a0',vestibule:'#c5a695'};
 
-export default function EarModel({onClose}:{onClose:()=>void}){
+export default function EarModel({onClose,backToIntro}:{onClose:()=>void;backToIntro?:boolean}){
  const [step,setStep]=useState(-1),[playing,setPlaying]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState('');
  const host=useRef<HTMLDivElement>(null),current=useRef(step),resetView=useRef<()=>void>(()=>{});
  current.current=step;
@@ -119,7 +119,7 @@ export default function EarModel({onClose}:{onClose:()=>void}){
  },[]);
  const item=STEPS[step];
  return <section className="model-workbench ear-workbench" role="dialog" aria-modal="true" aria-label="耳の3D模型">
-  <header><div><span>耳を回して観察 · 実際の耳の画像から作られた3D形状</span><h2>音は、どのように脳に届く？</h2></div><button onClick={onClose}>学習メニューに戻る ×</button></header>
+  <header><div><span>耳を回して観察 · 実際の耳の画像から作られた3D形状</span><h2>音は、どのように脳に届く？</h2></div><button onClick={onClose}>{backToIntro?'耳の学習に戻る':'学習メニューに戻る'} ×</button></header>
   <div className="model-workspace"><div className="model-stage ear-stage"><div ref={host} className="model-canvas"/>
    {!ready&&!error&&<p className="model-status" role="status">耳の3D模型を準備中…</p>}{error&&<p className="model-status" role="alert">{error}</p>}
    <div className="ear-stage-hint">ドラッグで回転 ・ ピンチやスクロールで拡大縮小</div>

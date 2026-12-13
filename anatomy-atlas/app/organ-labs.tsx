@@ -19,7 +19,38 @@ const chambers=[
  {name:'左心室',x:274,y:230,d:'M224 180 L224 321 Q346 281 335 177 Q289 162 224 180Z',color:'#c96670',explain:'大動脈を通して全身へ血液を送ります。遠くまで送るため、壁の筋肉が厚くなっています。'},
 ];
 
-export function HeartLab(){
+export function PumpDiagram({phase,running,selected,select}:{phase:number;running:boolean;selected:number;select:(i:number)=>void}){
+ const {av,out}=phases[phase];
+ return <svg viewBox="0 0 420 390" className="organ-diagram pump-diagram" role="group" aria-label="血液の通り道を上から下へ示した模式図">
+  <defs><marker id="pump-tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#fff"/></marker></defs>
+  {[0,1].map(side=>{
+   const ink=side?'#a13444':'#175a87',fill=side?'#b83c4d':'#236b9d';
+   const arrow=(start:number,end:number)=><path d={`M0 ${start}V${end}`} stroke="white" strokeWidth="4" markerEnd="url(#pump-tip)" className={running?'lab-flow':''}/>;
+   return <g key={side} transform={`translate(${side?309:111},0)`} textAnchor="middle" fill={ink}>
+    <text y="26">{side?'肺から':'全身から'}</text>
+    <path d="M0 38V352" stroke={fill} strokeWidth="31"/>
+    <text x="22" y="68" textAnchor="start">{side?'肺静脈':'大静脈'}</text>
+    {arrow(44,78)}
+    {[side,side+2].map(i=>{
+     const upper=i<2,y=upper?126:261,small=upper?phase===1:phase===2;
+     return <g key={i} transform={`translate(0,${y})`} role="button" tabIndex={0} aria-label={chambers[i].name} aria-pressed={selected===i} onClick={()=>select(i)} onKeyDown={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();select(i);}}}>
+      <rect x="-87" y="-43" width="174" height="86" rx="28" fill={selected===i?'#ffc655':'#daafa7'}/>
+      <rect x="-80" y="-36" width="160" height="72" rx="22" fill={fill} style={{transition:'transform 120ms',transform:`scale(${small?.91:1})`}}/>
+      <text y="-3" fill="white" style={{fontSize:22}}>{chambers[i].name}</text>
+      <text y="20" fill="white">{upper?'受け取る':'送り出す'}</text>
+     </g>;
+    })}
+    {av?arrow(173,213):<path d="M-17 194H17" stroke="#ffd578" strokeWidth="7"/>}
+    <text x="22" y="200" textAnchor="start">{av?'弁が開く':'弁が閉じる'}</text>
+    {out?arrow(310,350):<path d="M-17 329H17" stroke="#ffd578" strokeWidth="7"/>}
+    <text x="22" y="337" textAnchor="start">{side?'大動脈':'肺動脈'}</text>
+    <text y="379">{side?'全身へ':'肺へ'}</text>
+   </g>;
+  })}
+ </svg>;
+}
+
+export function HeartLab({middle=false}:{middle?:boolean}){
  const [phase,setPhase]=useState(0),[running,setRunning]=useState(false),[slow,setSlow]=useState(true),[bpm,setBpm]=useState(72),[sound,setSound]=useState(false),[selected,setSelected]=useState(0);
  const context=useRef<AudioContext|null>(null);
  const p=phases[phase];
@@ -39,7 +70,11 @@ export function HeartLab(){
  useEffect(()=>()=>{void context.current?.close();},[]);
  async function toggleSound(){if(sound){setSound(false);return;}try{context.current??=new AudioContext();await context.current.resume();setSound(true);}catch{setSound(false);}}
  return <section className="organ-lab">
-  <h4>心臓を切り開いて、1拍を観察</h4><p>再生して動きを見たら、一時停止して部屋をタッチしよう。</p>
+  <h4>{middle?'心房から心室へ、1拍を観察':'心臓を切り開いて、1拍を観察'}</h4>
+  {middle?<><p>向かって左が体の右側です。上から下へ、血液の通り道を見よう。黄色い横線は閉じた弁です。</p>
+   <PumpDiagram phase={phase} running={running} selected={selected} select={setSelected}/>
+   <div className="lab-explanation" aria-live="polite"><strong>{chambers[selected].name}</strong><p>{chambers[selected].explain}</p></div>
+  </>:<><p>再生して動きを見たら、一時停止して部屋をタッチしよう。</p>
   <svg viewBox="0 0 420 370" className="organ-diagram" aria-label="心臓の断面模式図。向かって左が体の右側。左右の心室は同時に収縮する。">
    <defs><linearGradient id="heart-wall" x2="1" y2="1"><stop stopColor="#e7aaa2"/><stop offset="1" stopColor="#973c4d"/></linearGradient><marker id="heart-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#fff"/></marker></defs>
    <path d="M66 104 C55 47 149 35 209 70 C264 32 355 58 360 127 C390 246 274 342 215 354 C157 336 41 246 59 154Z" fill="url(#heart-wall)"/>
@@ -53,12 +88,12 @@ export function HeartLab(){
    {p.av&&[143,278].map(x=><path key={x} d={`M${x} 135V203`} stroke="white" strokeWidth="3" markerEnd="url(#heart-arrow)" className={running?'lab-flow':''}/>)}
    {p.out&&<g fill="none" stroke="white" strokeWidth="3" markerEnd="url(#heart-arrow)"><path d="M166 249Q202 170 284 37" className={running?'lab-flow':''}/><path d="M286 252Q266 144 211 38" className={running?'lab-flow':''}/></g>}
    <g fontSize="12" fill="#344957"><text x="20" y="361">体の右側</text><text x="318" y="361">体の左側</text><text x="62" y="14">大静脈</text><text x="260" y="14">肺動脈</text><text x="352" y="30">肺静脈</text><text x="165" y="23">大動脈</text></g>
-  </svg>
+  </svg></>}
   <div className="lab-controls"><button onClick={()=>setRunning(!running)}>{running?'一時停止':'拍動を再生'}</button><button onClick={()=>{setRunning(false);setPhase(v=>(v+1)%4);}}>1段階進む</button><button aria-pressed={sound} onClick={()=>void toggleSound()}>{sound?'心音を切る':'心音を入れる'}</button></div>
   <div className="lab-controls"><label>心拍数 <select value={bpm} onChange={e=>setBpm(Number(e.target.value))}>{[60,72,100,120].map(n=><option key={n} value={n}>{n} 回/分</option>)}</select></label><label><input type="checkbox" checked={slow} onChange={e=>setSlow(e.target.checked)}/> ゆっくり観察（4倍の時間）</label></div>
   <div className="lab-steps">{phases.map((item,i)=><button key={item.name} aria-pressed={phase===i} onClick={()=>{setRunning(false);setPhase(i);}}>{item.name}</button>)}</div>
   <div className="lab-explanation"><strong>{p.name}</strong><p>{p.text}</p><span>心房と心室の間：{p.av?'開く':'閉じる'} ／ 心室の出口：{p.out?'開く':'閉じる'}</span></div>
-  <div className="lab-explanation"><strong>{chambers[selected].name}</strong><p>{chambers[selected].explain}</p></div>
+  {!middle&&<div className="lab-explanation"><strong>{chambers[selected].name}</strong><p>{chambers[selected].explain}</p></div>}
   <p className="lab-note">青は酸素が少ない血液、赤は多い血液。実際の血液はどちらも赤色です。位置・形・時間配分は説明用に簡略化しています。弁が切り替わる短い時間は省略。心音は弁が閉じる時に合わせた合成音で、録音した心音ではありません。</p>
   <details><summary>肺循環と体循環を一周する</summary><p>右心室 → 肺動脈 → 肺（酸素を受け取る）→ 肺静脈 → 左心房 → 左心室 → 大動脈 → 全身（酸素を渡す）→ 大静脈 → 右心房 → 右心室</p><p>動脈は心臓から出る血管、静脈は心臓へ戻る血管。名前は酸素の量で決まるのではありません。</p></details>
   <Check question="肺へ血液を送り出す部屋は？" options={['右心室','左心室','左心房']} correct={0} explanation="右心室から肺動脈へ、左心室から大動脈へ送り出します。"/>

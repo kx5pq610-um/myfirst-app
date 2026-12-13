@@ -82,3 +82,29 @@ flow2.update(camera,true,2,0,true,false,heartCycle(.38),.016,72,true,identity,'h
 assert(streams2.every(o=>!o.material.depthTest));
 flow2.dispose();assert.equal(scene2.children.length,0);
 console.log('PASS: phase controls, focused chambers, proximal ventricular outflow, and explicit xray rendering.');
+
+// A projected touch target must refer to the same chamber as its leader.
+// Prefer the nearer mark when two chambers overlap after rotating.
+const children=[];
+const layerHost={...host,appendChild(layer){
+ layer.appendChild=el=>{
+  children.push(el);
+  el.getBoundingClientRect=()=>({x:parseFloat(el.style.left)-5,y:parseFloat(el.style.top)-5,width:10,height:10});
+ };
+}};
+const guideFlow=createHeartFlow(scene2,layerHost,()=>{},landmarks);
+function drawGuide(show){
+ guideFlow.update(camera,true,0,0,false,false,heartCycle(.08),0,72,false,identity,'heart',true,'',show,true);
+}
+drawGuide(true);
+const pins=children.filter(el=>el.className==='chamber-pin');
+assert.equal(pins.length,4);
+pins.forEach((pin,i)=>{
+ const {x,y}=pin.getBoundingClientRect();
+ assert.equal(guideFlow.pickPin(x+5,y+5),CHAMBERS[i].id);
+});
+drawGuide(false);
+const anchor=pins[2].getBoundingClientRect();
+assert.equal(guideFlow.pickPin(anchor.x+5,anchor.y+5),undefined);
+guideFlow.dispose();
+console.log('PASS: middle school heart label targets and hidden label handling.');
