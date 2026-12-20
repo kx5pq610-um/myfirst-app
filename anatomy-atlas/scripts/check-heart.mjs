@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as T from 'three';
-import {heartCycle} from '../app/heart-cycle.ts';
+import {heartCycle,lessonPhase,lessonPosition,advanceBeat} from '../app/heart-cycle.ts';
 import {createChamberWall} from '../app/chamber-wall.ts';
 
 const atlas=JSON.parse(readFileSync(new URL('../public/models/atlas.json',import.meta.url),'utf8'));
@@ -108,3 +108,19 @@ const anchor=pins[2].getBoundingClientRect();
 assert.equal(guideFlow.pickPin(anchor.x+5,anchor.y+5),undefined);
 guideFlow.dispose();
 console.log('PASS: middle school heart label targets and hidden label handling.');
+
+// The lesson gives atria, ventricles and relaxation two seconds each.
+for(let i=0;i<=600;i++){
+ const p=i/600;
+ assert(Math.abs(lessonPosition(lessonPhase(p))-p)<1e-9);
+}
+assert.equal(lessonPhase(1),1);
+assert.equal(heartCycle(advanceBeat(0,1,true,72,true).phase).stage,0);
+assert.equal(heartCycle(advanceBeat(0,3,true,72,true).phase).stage,2);
+assert.equal(heartCycle(advanceBeat(0,5,true,72,true).phase).stage,4);
+for(const slow of [true,false]){
+ const duration=slow?6:60/72;
+ assert.deepEqual(advanceBeat(0,duration,slow,72,true),{phase:1,done:true});
+ assert.deepEqual(advanceBeat(0,duration,slow,72,false),{phase:0,done:false});
+ assert.equal(advanceBeat(.99,.1,slow,72,true).done,true);
+}

@@ -8,7 +8,8 @@ import {PumpDiagram} from './organ-labs';
 import MiddleHeart,{heartIntro,heartChoice,guideSelection,type Guide} from './middle-heart';
 import {CHAMBERS,FLOW_STEPS,createHeartFlow,type HeartLandmarks} from './heart-flow';
 import {createChamberWall} from './chamber-wall';
-import {heartCycle} from './heart-cycle';
+import {BeatCaption,BeatLesson} from './beat-lesson';
+import {advanceBeat,lessonPosition,heartCycle} from './heart-cycle';
 import {HEART_OBSERVATION_STEPS,heartObservationState,heartFocusOpacity} from './heart-observation';
 import {HEART_VESSEL_IDS,organParts} from './organ-parts';
 
@@ -21,8 +22,8 @@ const EYE_ROUTE=[
  {title:'視神経',name:'right optic nerve',cut:false,description:'視神経は、網膜からの信号を脳へ伝えます。ここから先は光ではなく神経の信号です。'},
  {title:'脳',name:'right optic nerve',cut:false,description:'脳が視神経からの信号を処理することで、ものが見えます。この模型には脳は含まれていません。'},
 ] as const;
-interface Settings {guide:Guide|null;labels:boolean;running:boolean;bpm:number;volume:number;muted:boolean;cut:boolean;spread:number;drag:boolean;near:boolean;selected:string;solo:boolean;reset:number;flowPlaying:boolean;flowStep:number;coupled:boolean;opened:string[];slow:boolean;showFlow:boolean;depth:number;scrub:number;scrubRevision:number;focusChamber:boolean;view:'front'|'oblique'|'back';viewRevision:number;flowScope:'heart'|'all';xray:boolean}
-const defaults:Settings={guide:null,labels:false,running:false,bpm:72,volume:.5,muted:false,cut:false,spread:0,drag:false,near:false,selected:'',solo:false,reset:0,flowPlaying:false,flowStep:0,coupled:false,opened:CHAMBERS.map(c=>c.id),slow:false,showFlow:true,depth:.56,scrub:0,scrubRevision:0,focusChamber:true,view:'front',viewRevision:0,flowScope:'heart',xray:false};
+interface Settings {beatView:boolean;single:boolean;guide:Guide|null;labels:boolean;running:boolean;bpm:number;volume:number;muted:boolean;cut:boolean;spread:number;drag:boolean;near:boolean;selected:string;solo:boolean;reset:number;flowPlaying:boolean;flowStep:number;coupled:boolean;opened:string[];slow:boolean;showFlow:boolean;depth:number;scrub:number;scrubRevision:number;focusChamber:boolean;view:'front'|'oblique'|'back';viewRevision:number;flowScope:'heart'|'all';xray:boolean}
+const defaults:Settings={beatView:false,single:false,guide:null,labels:false,running:false,bpm:72,volume:.5,muted:false,cut:false,spread:0,drag:false,near:false,selected:'',solo:false,reset:0,flowPlaying:false,flowStep:0,coupled:false,opened:CHAMBERS.map(c=>c.id),slow:false,showFlow:true,depth:.56,scrub:0,scrubRevision:0,focusChamber:true,view:'front',viewRevision:0,flowScope:'heart',xray:false};
 function partName(p:Part){const n=p.name.toLowerCase();const names:Record<string,string>={'right choroid':'脈絡膜','right cornea':'角膜','right iris':'虹彩','right lens':'水晶体','right optic nerve':'視神経','optic part of right retina':'網膜','right sclera':'強膜','suspensory ligament of right lens':'チン小帯（水晶体を支える線維）','right vitreous body':'硝子体','wall of ventricle':'心室の筋肉の壁'};if(names[n])return names[n];if(n.includes('pulmonary vein'))return '肺静脈';if(n==='pulmonary trunk')return '肺動脈（肺動脈幹）';if(n==='ascending aorta')return '大動脈（上行大動脈）';if(n.includes('vena cava'))return n.includes('superior')?'上大静脈':'下大静脈';if(n.includes('pulmonary valve'))return '肺動脈弁の部品';if(n.includes('aortic valve'))return '大動脈弁の部品';if(n.includes('mitral valve'))return '僧帽弁（左心房と左心室の間）';if(n.includes('tricuspid valve'))return '三尖弁（右心房と右心室の間）';if(n.includes('papillary'))return '乳頭筋（弁を支える筋肉）';if(n.includes('artery'))return '心臓を養う動脈の枝';if(n.includes('vein')||n.includes('sinus'))return '心臓の血液を集める静脈';return localizeAnatomyName(p.name);}
 function tint(p:Part,kind:Kind){const n=p.name.toLowerCase();if(kind==='heart')return n.includes('pulmonary vein')?'#bd4c55':n==='pulmonary trunk'||n.includes('vena cava')?'#557f9b':n==='ascending aorta'?'#b8464c':n.includes('cavity')?(n.includes('right')?'#487faa':'#bf565b'):n.includes('valve')?'#e7c0a0':p.system==='venous'?'#597893':p.system==='arterial'?'#ad484a':'#b66b64';return n.includes('lens')?'#d5e9e7':n.includes('cornea')?'#cce0e0':n.includes('iris')?'#789080':n.includes('retina')?'#dc8a77':n.includes('nerve')?'#d4c59a':n.includes('sclera')?'#ebe5dd':'#c79891';}
 function describe(p:Part|undefined,kind:Kind){
@@ -43,26 +44,44 @@ function describe(p:Part|undefined,kind:Kind){
 function heartLesson(guide:Guide):Partial<Settings>{
  return {guide,selected:guideSelection(guide),running:false,coupled:false,flowPlaying:false,showFlow:false};
 }
+function beatModel():Settings{
+ return {...initialModel('heart',true),beatView:true,cut:false,running:true,coupled:true};
+}
 function choosePart(s:Settings,id:string):Settings{
  if(!s.guide)return {...s,selected:id};
  const room=CHAMBERS.findIndex(c=>c.id===id);
+ if(s.beatView&&room>=0)return {...s,running:false,scrub:room%2===0?.12:.38,scrubRevision:s.scrubRevision+1};
  return room<0?s:{...s,...heartLesson(heartChoice(s.guide,room))};
 }
 function initialModel(kind:Kind,middle:boolean):Settings{
  return {...defaults,cut:kind==='heart',...(kind==='heart'&&middle?{...heartLesson(heartIntro),labels:true,slow:true,xray:true,muted:true}: {})};
 }
-export default function OrganModel({atlas,kind,onClose,middleHeart=false}:{atlas:Atlas;kind:Kind;onClose:()=>void;middleHeart?:boolean}){
+export default function OrganModel({atlas,kind,onClose,middleHeart=false,initialRoom=-1,beatIntro=false,onCircuit}:{beatIntro?:boolean;initialRoom?:number;onCircuit?:()=>void;atlas:Atlas;kind:Kind;onClose:()=>void;middleHeart?:boolean}){
  const detail=atlas.organDetails?.[kind];
  const parts=useMemo(()=>detail?.parts??organParts(atlas,kind),[atlas,detail,kind]);
- const [settings,setSettings]=useState<Settings>(()=>initialModel(kind,middleHeart)),[ready,setReady]=useState(false),[error,setError]=useState(''),[phase,setPhase]=useState('停止中'),[audioError,setAudioError]=useState(''),[beatPhase,setBeatPhase]=useState(0),[eyeStep,setEyeStep]=useState(-1);
+ const [settings,setSettings]=useState<Settings>(()=>{
+  if(beatIntro)return beatModel();
+  const model=initialModel(kind,middleHeart);
+  return initialRoom<0?model:choosePart(model,CHAMBERS[initialRoom].id);
+ }),[ready,setReady]=useState(false),[error,setError]=useState(''),[phase,setPhase]=useState('停止中'),[audioError,setAudioError]=useState(''),[beatPhase,setBeatPhase]=useState(0),[eyeStep,setEyeStep]=useState(-1);
  const host=useRef<HTMLDivElement>(null),latest=useRef(settings),close=useRef(onClose),cycleSlider=useRef<HTMLInputElement>(null),audio=useRef<AudioContext|null>(null),master=useRef<GainNode|null>(null);
  latest.current=settings;close.current=onClose;
  const update=(p:Partial<Settings>)=>setSettings(s=>({...s,...p}));
- const guide=settings.guide;
+ const beatDiagram=useRef<HTMLDivElement>(null);
+ const guide=settings.guide,beating=settings.beatView,finished=beating&&beatPhase===1;
  const [simple,setSimple]=useState(false);
  const diagram=!!guide&&simple;
  const diagramRef=useRef(false);diagramRef.current=diagram;
- const phaseIndex=heartCycle(beatPhase).stage;
+ const phaseIndex=finished?4:heartCycle(beatPhase).stage;
+ function openBeat(){
+  setSimple(false);setBeatPhase(0);
+  if(!settings.muted)prepareSound();
+  setSettings(s=>({...beatModel(),reset:s.reset+1,scrubRevision:s.scrubRevision+1,bpm:s.bpm,muted:s.muted}));
+ }
+ function playBeat(single:boolean){
+  if(!settings.muted)prepareSound();
+  update({running:true,single,...(single||finished?{scrub:0,scrubRevision:settings.scrubRevision+1}:{})});
+ }
  const pumpOrder=[0,2,1,3];
  function changeMode(middle:boolean){
   setSimple(false);
@@ -70,8 +89,11 @@ export default function OrganModel({atlas,kind,onClose,middleHeart=false}:{atlas
  }
  async function start(){
   if(settings.running){update({running:false,flowPlaying:false});return;}
-  update({...(guide?.mode==='rooms'?{guide:heartIntro,selected:''}:{}),running:true,coupled:true,flowPlaying:false,cut:true,solo:false,drag:false,spread:0,opened:CHAMBERS.map(c=>c.id),showFlow:true});
-  try{audio.current??=new AudioContext();if(!master.current){master.current=audio.current.createGain();master.current.connect(audio.current.destination);}setAudioError('音声を準備しています…');void audio.current.resume().then(()=>setAudioError('')).catch(()=>setAudioError('音を開始できませんでした。Chromeで開き直し、端末の音量・ミュートを確認してください。'));}catch{setAudioError('音を開始できませんでした。Chromeで開き直し、端末の音量・ミュートを確認してください。');}
+  update({...(guide?.mode==='rooms'?{guide:heartIntro,selected:''}:{}),running:true,coupled:true,flowPlaying:false,solo:false,drag:false,spread:0,opened:CHAMBERS.map(c=>c.id),showFlow:true});
+  prepareSound();
+ }
+ function prepareSound(){
+  try{audio.current??=new AudioContext();if(!master.current){master.current=audio.current.createGain();master.current.gain.value=settings.volume;master.current.connect(audio.current.destination);}setAudioError('音声を準備しています…');void audio.current.resume().then(()=>setAudioError('')).catch(()=>setAudioError('音を開始できませんでした。Chromeで開き直し、端末の音量・ミュートを確認してください。'));}catch{setAudioError('音を開始できませんでした。Chromeで開き直し、端末の音量・ミュートを確認してください。');}
  }
  useEffect(()=>{if(master.current)master.current.gain.value=settings.muted||!settings.running?0:settings.volume;},[settings.muted,settings.volume,settings.running]);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape')close.current();};window.addEventListener('keydown',key);return()=>{window.removeEventListener('keydown',key);void audio.current?.close();};},[]);
@@ -85,6 +107,7 @@ export default function OrganModel({atlas,kind,onClose,middleHeart=false}:{atlas
   controls.addEventListener('change',()=>{dirty=true;});
   controls.enableDamping=true;controls.minDistance=.6;controls.maxDistance=12;controls.enablePan=true;
   scene.add(new T.HemisphereLight('#ffffff','#708594',2));const light=new T.DirectionalLight('#fff3ea',3);light.position.set(-3,4,5);scene.add(light);const fill=new T.DirectionalLight('#c4dfff',2);fill.position.set(3,1,-3);scene.add(fill);
+  scene.children.forEach(child=>{if(child instanceof T.Light)child.layers.enable(1);});
   const group=new T.Group();scene.add(group);
   const box=new T.Box3();for(const p of parts.filter(p=>kind!=='heart'||!HEART_VESSEL_IDS.includes(p.id)))box.union(new T.Box3(new T.Vector3().fromArray(p.bounds[0]),new T.Vector3().fromArray(p.bounds[1])));
   const center=box.getCenter(new T.Vector3());let extent=Math.max(...box.getSize(new T.Vector3()).toArray());
@@ -94,8 +117,9 @@ export default function OrganModel({atlas,kind,onClose,middleHeart=false}:{atlas
   function fit(){const overview=kind==='heart'&&latest.current.cut;controls.target.set(0,0,0);if(latest.current.guide){
    // Flush any remaining orbit inertia before restoring the teaching view.
    controls.enableDamping=false;controls.update();controls.enableDamping=true;controls.target.set(0,0,0);
-   const distance=Math.max(3.55,3.65/Math.max(.35,camera.aspect));
-   camera.position.set(distance*.38,distance*.27,distance*.885);controls.update();return;
+   if(latest.current.beatView)controls.target.y=.13;
+   const distance=Math.max(latest.current.beatView?4.4:3.55,3.65/Math.max(.35,camera.aspect));
+   camera.position.set(distance*.38,distance*.27+controls.target.y,distance*.885);controls.update();return;
   }const distance=Math.max(overview?5.1:4,(overview?3.7:3)/Math.max(.35,camera.aspect));if(kind==='heart'){const view=latest.current.view;camera.position.set(view==='oblique'?-distance*.5:0,.35,view==='back'?-distance:distance*(view==='oblique'?.87:1));}else camera.position.set(2.5,.6,distance);controls.update();}
   const resize=()=>{if(!el.clientWidth||!el.clientHeight)return;renderer.setSize(el.clientWidth,el.clientHeight);camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();fit();dirty=true;};const observer=new ResizeObserver(resize);observer.observe(el);resize();
   (async()=>{try{
@@ -125,9 +149,17 @@ export default function OrganModel({atlas,kind,onClose,middleHeart=false}:{atlas
   const flow=kind==='heart'?createHeartFlow(scene,el,id=>setSettings(s=>choosePart(s,id)),landmarks):null;
   const rotationAxis=new T.Vector3(0,1,0);
   const ventricleAnchor=chamberPoints[1].clone().add(chamberPoints[3]).multiplyScalar(.5),transformScale=new T.Vector3(),transformPoint=new T.Vector3();
+  const wallPlane=new T.Plane(new T.Vector3(0,0,-1),1.5);
+  const peelPlane=new T.Plane(new T.Vector3(0,0,-1),1.5);
+  let opening=latest.current.cut?1:0;
   const vesselFloor=new T.Plane(new T.Vector3(0,1,0),1.2);
   let currentBeat=heartCycle(0);
-  function transform(point:T.Vector3,chamber:number){if(chamber<0||(!latest.current.running&&!latest.current.coupled))return transformPoint.copy(point);const atrium=chamber===0||chamber===2,amount=atrium?currentBeat.atrial:currentBeat.ventricular;const anchor=atrium?chamberPoints[chamber]:ventricleAnchor;transformScale.set(1-amount*(atrium?.085:.13),1-amount*(atrium?.04:.065),1-amount*(atrium?.085:.13));return transformPoint.copy(point).sub(anchor).multiply(transformScale).applyAxisAngle(rotationAxis,atrium?0:amount*.035).add(anchor);}
+  function transform(point:T.Vector3,chamber:number){if(chamber<0||(!latest.current.running&&!latest.current.coupled))return transformPoint.copy(point);const atrium=chamber===0||chamber===2,amount=atrium?currentBeat.atrial:currentBeat.ventricular;const anchor=atrium?chamberPoints[chamber]:ventricleAnchor;const teaching=latest.current.beatView;
+   const width=1-amount*(teaching?(atrium?.18:.22):(atrium?.085:.13));
+   transformScale.set(width,1-amount*(teaching?(atrium?.14:.16):(atrium?.04:.065)),width);
+   transformPoint.copy(point).sub(anchor).multiply(transformScale).applyAxisAngle(rotationAxis,atrium?0:amount*.035).add(anchor);
+   if(teaching&&!atrium)transformPoint.y+=amount*.066;
+   return transformPoint;}
   function cast(e:PointerEvent){const rect=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2);ray.setFromCamera(pointer,camera);}
   function hit(e:PointerEvent){cast(e);const meshes=pieces.filter(p=>p.mesh.visible&&(!latest.current.guide||p.shell)).map(p=>p.mesh);return ray.intersectObjects(meshes,true).find(h=>{if(!h.object.visible)return false;const piece=pieces.find(p=>p.mesh===h.object||p.part.id===h.object.userData.chamberId);return !!piece&&(!latest.current.cut||!latest.current.opened.includes(piece.part.id)||piece.section.distanceToPoint(h.point)>=-1e-5);});}
   function down(e:PointerEvent){downX=e.clientX;downY=e.clientY;pointerId=e.pointerId;if(!latest.current.drag)return;const h=hit(e);if(!h)return;dragging=pieces.find(p=>p.mesh===h.object||p.part.id===h.object.userData.chamberId);if(!dragging)return;controls.enabled=false;renderer.domElement.setPointerCapture(e.pointerId);dragPlane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(new T.Vector3()),h.point);dragStart.copy(h.point);savedOffset.copy(dragging.offset);const selectedId=dragging.part.id;setSettings(s=>({...s,selected:selectedId,running:false}));}
@@ -144,16 +176,48 @@ export default function OrganModel({atlas,kind,onClose,middleHeart=false}:{atlas
   function animate(now:number){if(disposed)return;raf=requestAnimationFrame(animate);const s=latest.current,dt=Math.min((now-last)/1000,.08);last=now;const beatDt=dt*(s.slow?.25:1);
    if(!loaded||document.hidden)return;
    controls.update();
-   if(!dirty&&s===lastRenderedSettings&&!s.running&&!s.flowPlaying)return;
+   const target=s.cut?1:0;
+   if(!dirty&&s===lastRenderedSettings&&!s.running&&!s.flowPlaying&&opening===target)return;
+   // Peel the outer tissues from front to back without resetting the camera or clock.
+   opening=s.beatView?opening+Math.sign(target-opening)*Math.min(Math.abs(target-opening),dt*1.6):target;
+   peelPlane.constant=1.2-2.5*opening;
+   wallPlane.constant=Math.max(-.06,peelPlane.constant);
+   // Inner and outer anatomical meshes share surfaces. Give the back wall its
+   // own depth buffer while open, preserving its silhouette from either side.
+   const sectionLayers=s.beatView&&opening>=.5;
    const overview=kind==='heart'&&s.cut&&!s.solo;
-   if(s.cut!==lastCut||s.viewRevision!==lastView){fit();lastCut=s.cut;lastView=s.viewRevision;}
+   if((!s.beatView&&s.cut!==lastCut)||s.viewRevision!==lastView){fit();lastCut=s.cut;lastView=s.viewRevision;}
    if(s.flowStep!==lastFlowStep){flowProgress=0;lastFlowStep=s.flowStep;}
    if(overview&&s.flowPlaying&&loaded){flowProgress+=dt/1.8;if(flowProgress>=1){flowProgress=0;setSettings(v=>({...v,flowStep:(v.flowStep+1)%FLOW_STEPS.length}));}}
    if(s.reset!==lastReset){lastStage=-1;for(const p of pieces)p.offset.set(0,0,0);fit();cycle=0;lastReset=s.reset;}
    if(s.scrubRevision!==lastScrub){cycle=s.scrub;lastScrub=s.scrubRevision;lastStage=-1;}
-   if(s.running){if(!wasRunning)lastStage=-1;cycle=(cycle+beatDt*s.bpm/60)%1;}wasRunning=s.running;
-   currentBeat=heartCycle(cycle);if(cycleSlider.current)cycleSlider.current.value=String(cycle);const stage=currentBeat.stage;
-   if(stage!==lastStage){if(s.running&&stage===1)sound(true);if(s.running&&stage===3)sound(false);setPhase(currentBeat.text);setBeatPhase(cycle);lastStage=stage;}
+   const previous=cycle;
+   if(s.running){
+    if(s.beatView){
+     const next=advanceBeat(cycle,dt,s.slow,s.bpm,s.single);
+     cycle=next.phase;
+     if(next.done)setSettings(v=>v===s?{...v,running:false}:v);
+    }else{
+     if(!wasRunning)lastStage=-1;
+     cycle=(cycle+beatDt*s.bpm/60)%1;
+    }
+   }
+   wasRunning=s.running;
+   currentBeat=heartCycle(cycle===1?.999999:cycle);
+   if(cycleSlider.current)cycleSlider.current.value=String(s.beatView?lessonPosition(cycle):cycle);
+   if(beatDiagram.current){
+    beatDiagram.current.style.setProperty('--atria',String(1-.23*currentBeat.atrial));
+    beatDiagram.current.style.setProperty('--ventricles',String(1-.26*currentBeat.ventricular));
+   }
+   const stage=currentBeat.stage;
+   if(s.beatView&&s.running){
+    if(previous<.14&&cycle>=.14)sound(true);
+    if(previous<.48&&cycle>=.48)sound(false);
+   }
+   if(stage!==lastStage||cycle===1){
+    if(!s.beatView&&s.running&&(stage===1||stage===3))sound(stage===1);
+    setPhase(currentBeat.text);setBeatPhase(cycle);lastStage=stage;
+   }
    if(diagramRef.current)return;
    if(s.depth!==lastDepth&&loaded){for(const p of pieces){if(!p.shell)continue;p.mesh.remove(p.shell.outer,p.shell.rim);p.shell.dispose();p.mesh.geometry.computeBoundingBox();p.cutZ=(.5-s.depth)*p.mesh.geometry.boundingBox!.getSize(new T.Vector3()).z;p.shell=createChamberWall(p.mesh.geometry,p.part.id,p.cutZ);p.shell.outer.userData.chamberId=p.part.id;p.shell.rim.userData.chamberId=p.part.id;p.mesh.add(p.shell.outer,p.shell.rim);}lastDepth=s.depth;}
    const eyeFocus=kind==='eye'&&!!s.selected&&!s.solo&&s.cut&&/lens|retina/i.test(parts.find(part=>part.id===s.selected)?.name??'');
@@ -164,7 +228,11 @@ export default function OrganModel({atlas,kind,onClose,middleHeart=false}:{atlas
     const isPort=HEART_VESSEL_IDS.includes(p.part.id);
     const shellView=kind==='heart'&&s.cut&&!s.solo;
     p.mesh.visible=(!s.solo||s.selected===p.part.id)&&(!cavity||s.cut||s.selected===p.part.id)&&!(shellView&&(nativeWall||coronary&&!isPort));
-    if(s.guide&&!chamber){p.mesh.visible=false;continue;}
+    p.mesh.layers.set(sectionLayers&&nativeWall?1:0);
+    if(s.beatView){
+     p.mesh.visible=chamber?opening>0:nativeWall||opening<1&&(coronary||isPort);
+     if(!p.mesh.visible)continue;
+    }else if(s.guide&&!chamber){p.mesh.visible=false;continue;}
     p.mesh.material.emissive.set(p.part.id===s.selected?(kind==='eye'?'#24665d':'#2c160f'):'#000000');
     if(kind==='heart'){
      const opacity=heartFocusOpacity(p.part.id,s.selected,s.focusChamber&&s.cut&&!s.solo);
@@ -187,49 +255,73 @@ export default function OrganModel({atlas,kind,onClose,middleHeart=false}:{atlas
       p.mesh.material.color.set(s.guide?chamber.color:'#a96159');
       if(p.shell)p.shell.outer.material.color.set(s.guide?chamber.color:'#ac5851');
       p.section.setFromNormalAndCoplanarPoint(new T.Vector3(0,0,-1).applyEuler(p.mesh.rotation),new T.Vector3(0,0,p.cutZ).multiply(p.mesh.scale).applyEuler(p.mesh.rotation).add(p.mesh.position));
-      p.mesh.material.clippingPlanes=s.cut&&opened?[p.section]:[];
-      if(p.shell){p.shell.outer.visible=true;p.shell.outer.material.clippingPlanes=s.cut&&opened?[p.section]:[];p.shell.rim.visible=s.cut&&opened;p.shell.outer.material.emissive.copy(p.mesh.material.emissive);}
-     }else p.mesh.material.clippingPlanes=isPort?[vesselFloor]:kind==='heart'?[]:s.cut?[plane]:[];
+      const section=(s.beatView||s.cut)&&opened;
+      p.mesh.material.clippingPlanes=section?[p.section]:[];
+      if(p.shell){p.shell.outer.visible=true;p.shell.outer.material.clippingPlanes=section?[p.section]:[];p.shell.rim.visible=section;p.shell.outer.material.emissive.copy(p.mesh.material.emissive);}
+     }else if(s.beatView)p.mesh.material.clippingPlanes=nativeWall?[wallPlane]:isPort?[vesselFloor,peelPlane]:[peelPlane];
+     else p.mesh.material.clippingPlanes=isPort?[vesselFloor]:kind==='heart'?[]:s.cut?[plane]:[];
     }else{const glass=/cornea|vitreous/i.test(n),glassOpacity=s.solo&&p.part.id===s.selected?.62:.18;const opacity=eyeFocus&&p.part.id!==s.selected?Math.min(glass?glassOpacity:1,/sclera|choroid/i.test(n)?.16:.4):glass?glassOpacity:1;const transparent=opacity<1;if(p.mesh.material.transparent!==transparent){p.mesh.material.transparent=transparent;p.mesh.material.needsUpdate=true;}p.mesh.material.opacity=opacity;p.mesh.material.depthWrite=!transparent;p.mesh.material.clippingPlanes=s.cut&&!(n==='right lens'&&p.part.id===s.selected)?[plane]:[];if(n==='right lens')p.mesh.scale.set(1,1,s.near?1.35:1);}
    }
    const soloKey=s.solo?s.selected:'';
    if(soloKey!==lastSolo){if(soloKey){const p=pieces.find(p=>p.part.id===soloKey);if(p){const anchor=kind==='eye'&&p.part.name.toLowerCase()==='right cornea'?pieces.find(piece=>piece.part.name.toLowerCase()==='right iris')??p:p;const sphere=anchor.mesh.geometry.boundingSphere,radius=(sphere?.radius??.3)*(anchor===p?1:1.2),target=anchor.mesh.localToWorld(sphere?.center.clone()??new T.Vector3());controls.target.copy(target);const direction=kind==='eye'&&p.part.name.toLowerCase()==='right lens'?new T.Vector3(1,.12,.35):new T.Vector3(.5,.15,1);camera.position.copy(target).add(direction.normalize().multiplyScalar(Math.max(.8,radius*5.4/Math.min(1,camera.aspect))));}}else fit();lastSolo=soloKey;}
-   flow?.update(camera,overview,s.flowStep,flowProgress,s.coupled,s.running,currentBeat,beatDt,s.bpm,s.showFlow,transform,s.flowScope,s.xray,s.selected,s.labels,!!s.guide);
-   renderer.render(scene,camera);lastRenderedSettings=s;dirty=false;
+   flow?.update(camera,overview&&(!s.beatView||opening===1),s.flowStep,flowProgress,s.coupled,s.running,currentBeat,beatDt,s.bpm,s.showFlow,transform,s.flowScope,s.xray,s.selected,s.labels,!!s.guide);
+   if(sectionLayers){
+    const front=camera.position.z>controls.target.z;
+    camera.layers.set(front?1:0);
+    renderer.render(scene,camera);
+    renderer.autoClear=false;
+    renderer.clearDepth();
+    camera.layers.set(front?0:1);
+    renderer.render(scene,camera);
+    renderer.autoClear=true;
+    camera.layers.set(0);
+   }else renderer.render(scene,camera);
+   lastRenderedSettings=s;dirty=false;
   }raf=requestAnimationFrame(animate);
   return()=>{disposed=true;abort.abort();cancelAnimationFrame(raf);observer.disconnect();controls.dispose();flow?.dispose();for(const p of pieces){p.shell?.dispose();p.mesh.geometry.dispose();p.mesh.material.dispose();}renderer.dispose();renderer.domElement.remove();};
  },[atlas,detail,kind,parts]);
  const selected=parts.find(p=>p.id===settings.selected),selectedChamber=CHAMBERS.find(c=>c.id===settings.selected),observation=heartObservationState(beatPhase);
  const chooseEyeStep=(index:number)=>{const step=EYE_ROUTE[index],part=parts.find(p=>p.name.toLowerCase()===step.name);if(!part)return;setEyeStep(index);update({selected:part.id,cut:step.cut,solo:false,spread:0,drag:false});};
  const observe=(p:number)=>{setPhase(heartCycle(p).text);setBeatPhase(p);update({scrub:p,scrubRevision:settings.scrubRevision+1,running:false,coupled:true,flowPlaying:false,cut:true,spread:0,drag:false});};
- return <section className={guide?'model-workbench beginner':'model-workbench'} role="dialog" aria-modal="true" aria-label="手で動かす3D模型">
-  <header><div><span>{guide?'中学校理科 · 二心房二心室':'手で動かす3D模型'} · BodyParts3D</span><h2>{kind==='heart'?'心臓の四つの部屋と血液の流れ':'目を回して、分解してみる'}</h2></div><button onClick={onClose}>閉じる ×</button></header>
+ return <section className={beating?'model-workbench beginner beating':guide?'model-workbench beginner':'model-workbench'} role="dialog" aria-modal="true" aria-label="手で動かす3D模型">
+  <header><div><span>{guide?'中学校理科 · 二心房二心室':'手で動かす3D模型'} · BodyParts3D</span><h2>{beating?'心臓の1拍を見よう':kind==='heart'?'心臓の四つの部屋と血液の流れ':'目を回して、分解してみる'}</h2></div>{onCircuit&&<button onClick={onCircuit}>← 血液の一周に戻る</button>}<button onClick={onClose}>閉じる ×</button></header>
   <div className="model-workspace"><div className="model-stage">
-   {guide&&<div className="heart-display">
+   {beating?<div className="heart-display">
+    <button className="model-primary" onClick={()=>update({cut:!settings.cut})}>{settings.cut?'前半分を戻す':'前半分を外す'}</button>
+    <button onClick={()=>update({viewRevision:settings.viewRevision+1})}>正面に戻す</button>
+    {settings.cut&&<button onClick={()=>update({labels:!settings.labels})}>{settings.labels?'名前を隠す':'名前を表示'}</button>}
+   </div>:guide&&<div className="heart-display">
     <button aria-pressed={!simple} onClick={()=>{setSimple(false);update({viewRevision:settings.viewRevision+1});}}>3D模型</button>
     <button aria-pressed={simple} onClick={()=>setSimple(true)}>かんたん図</button>
     {!simple&&<><button onClick={()=>update({viewRevision:settings.viewRevision+1})}>最初の向きに戻す</button>
     <button aria-pressed={settings.labels} onClick={()=>update({labels:!settings.labels})}>{settings.labels?'名前を隠す':'名前を表示'}</button></>}
    </div>}
    {diagram&&<div className="pump-stage"><PumpDiagram phase={settings.coupled?[1,3,2,3,0][phaseIndex]:0} running={settings.running} selected={pumpOrder.findIndex(i=>CHAMBERS[i].id===settings.selected)} select={index=>setSettings(s=>choosePart(s,CHAMBERS[pumpOrder[index]].id))}/></div>}
-   <div ref={host} className="model-canvas" hidden={diagram}/>{!ready&&!error&&<p className="model-status" role="status">器官の3Dデータを読み込み中…</p>}{error&&<p className="model-status" role="alert">{error}</p>} {guide?<><div className="heart-key">
+   <div ref={host} className="model-canvas" hidden={diagram}/>{!ready&&!error&&<p className="model-status" role="status">器官の3Dデータを読み込み中…</p>}{error&&<p className="model-status" role="alert">{error}</p>} {beating?<><BeatCaption stage={phaseIndex} finished={finished}/>
+    <div className="beat-hint">{settings.cut?'部屋を押すと、そこが縮んだ場面で止まります':'指で回転できます。心臓の先が動く様子を見よう。'}</div></>:guide?<><div className="heart-key">
     <b className="oxygen-poor">青 · 酸素が少ない</b><b className="oxygen-rich">赤 · 酸素が多い</b>
     <span>血液はどちらも赤色です。模型は部屋を色分けしています。</span>
    </div>
    <div className="pulse-note">{settings.coupled?<>{settings.running?'':'停止中　'}{['心房が縮むと、血液が心室に入る','ドッ　心房と心室の間の弁が閉じる','心室が縮み、肺と全身に送り出す','クン　心室の出口の弁が閉じる','心室がゆるみ、血液が流れ込む'][heartCycle(beatPhase).stage]}</>:diagram?'黄色の横線は閉じた弁。矢印をたどろう。':'指で回して、部屋の位置を確かめよう'}</div>
    {guide.mode==='rooms'?<div className="heart-playback">
-    <button className="model-primary" disabled={!ready} onClick={()=>void start()}>{settings.running?'拍動を止める':'▶ 拍動を見る'}</button>
-    <button aria-pressed={!settings.muted} onClick={()=>update({muted:!settings.muted})}>{settings.muted?'心音を入れる':'心音を消す'}</button>
-    <button aria-pressed={settings.slow} onClick={()=>update({slow:!settings.slow})}>{settings.slow?'ゆっくり（¼倍）':'通常の速さ'}</button>
+    <button className="model-primary" disabled={!ready} onClick={()=>diagram?void start():openBeat()}>{!diagram?'▶ 外観と拍動を見る':settings.running?'拍動を止める':'▶ 拍動を見る'}</button>
+    {diagram&&<><button aria-pressed={!settings.muted} onClick={()=>update({muted:!settings.muted})}>{settings.muted?'心音を入れる':'心音を消す'}</button>
+    <button aria-pressed={settings.slow} onClick={()=>update({slow:!settings.slow})}>{settings.slow?'ゆっくり（¼倍）':'通常の速さ'}</button></>}
    </div>:<div className="heart-playback"><button onClick={()=>update(heartLesson(heartIntro))}>4つの部屋と拍動に戻る</button></div>}{audioError&&<p role="alert">{audioError}</p>}</>:<><div className="model-caption">{kind==='heart'&&settings.cut?'前側を開いた心臓 · ドラッグで角度を変える':settings.drag?'部品をつかんで移動 · 空いている所で回転':'ドラッグで回転 · ピンチ／ホイールで拡大'}<br/>{selected?partName(selected):'部品をタップして選択'}</div>{kind==='heart'&&<div className="model-beat" role="status">{phase}<small>{settings.bpm}回／分{settings.slow?'（観察用に4倍ゆっくり）':''} · {settings.muted?'消音':`音量 ${Math.round(settings.volume*100)}%`}</small></div>}</>}</div>
-  <aside className="model-tools" key={guide?'intro':'detail'}>
-   {guide?<><MiddleHeart guide={guide} change={next=>update(heartLesson(next))} playing={settings.coupled}/>
+  <aside className="model-tools" key={beating?'beat':guide?'intro':'detail'}>
+   {beating?<><BeatLesson stage={phaseIndex} finished={finished} running={settings.running} single={settings.single} slow={settings.slow}
+    muted={settings.muted} ready={ready} bpm={settings.bpm} slider={cycleSlider} diagram={beatDiagram}
+    seek={scrub=>update({scrub,scrubRevision:settings.scrubRevision+1,running:false})}
+    play={playBeat} pause={()=>update({running:false})} speed={slow=>update({slow})}
+    sound={()=>{if(settings.muted)prepareSound();update({muted:!settings.muted});}} rooms={()=>changeMode(true)}/>
+    {audioError&&<p role="alert">{audioError}</p>}</>:guide?<><MiddleHeart guide={guide} change={next=>update(heartLesson(next))} playing={settings.coupled}/>
     <p>{settings.coupled?'「ドッ」「クン」は弁が閉じるときの心音を表した合成音です。弁は血液の逆流を防ぎます。':'図は正面から見た模式図です。模型では血管や弁を省き、部屋の内側を見せています。'}</p>
     <button onClick={()=>changeMode(false)}>血管・弁も含めて詳しく見る</button>
    </>:<>
+   {kind==='heart'&&<button onClick={openBeat}>外観から1拍ずつ観察する</button>}
    {kind==='heart'&&<button onClick={()=>changeMode(true)}>中学校の4つの部屋・血液の旅へ</button>}
    {kind==='heart'&&<section className="four-chamber-tools" aria-label="二心房・二心室と血液の流れ">
-    <button className="model-primary" disabled={!ready} onClick={()=>void start()}>{settings.running?'■ 拍動・心音・血流を一緒に停止':'▶ 拍動・心音・血流を一緒に再生'}</button>
+    <button className="model-primary" disabled={!ready} onClick={()=>void start()}>{settings.running?'■ 拍動・心音・血流を一緒に停止':settings.cut?'▶ 拍動・心音・血流を一緒に再生':'▶ 外観の拍動と心音を再生'}</button>
     {settings.coupled&&<div className="flow-current" role="status"><strong>{phase}</strong><p>左右の心室は一緒に縮みます。血流の線と速さは学習用の表現です。</p></div>}
     <button className="model-primary" aria-pressed={settings.cut} onClick={()=>update({cut:!settings.cut,solo:false,spread:0,drag:false,selected:''})}>{settings.cut?'前側を閉じて外観を見る':'前側を開いて内部を見る'}</button>
     {settings.cut&&<div className="organ-guide"><h3>四つの部屋を見つけよう</h3><p>下の配置は正面から見た模式図です。部屋を選ぶと、3D模型の対応する部屋が強調されます。</p><div className="chamber-sides" aria-hidden="true"><span>体の右（画面左）</span><span>体の左（画面右）</span></div><div className="chamber-picks chamber-map">{[CHAMBERS[0],CHAMBERS[2],CHAMBERS[1],CHAMBERS[3]].map(c=><button key={c.id} className={c.name.startsWith('右')?'chamber-right':'chamber-left'} aria-pressed={settings.selected===c.id} onClick={()=>update({selected:c.id,solo:false})}><strong>{c.name}</strong><small>{c.name.includes('心房')?'血液を受け取る':c.name==='右心室'?'肺へ送り出す':'全身へ送り出す'}</small></button>)}</div><p className="chamber-map-note">上が心房、下が心室。実際の立体の位置や形は模式図と異なります。</p></div>}

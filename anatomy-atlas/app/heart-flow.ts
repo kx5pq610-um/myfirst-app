@@ -100,7 +100,7 @@ export function createHeartFlow(scene:T.Scene,host:HTMLElement,onChamber:(id:str
     }else if(i<4){for(let tries=0;tries<5&&placed.some(p=>Math.abs(p.x-x)<100&&Math.abs(p.y-y)<35);tries++)y=Math.max(24,Math.min(height-68,y+38));placed.push({x,y});}
     el.style.left=`${x}px`;el.style.top=`${y}px`;
     el.classList.toggle('selected',i<4&&CHAMBERS[i].id===selected);
-    el.classList.toggle('active',beginner?false:coupled?(beat.stage===0?i===0||i===2:beat.stage===1||beat.stage===2?i===1||i===3:false):i===FLOW_STEPS[step].chamber);
+    el.classList.toggle('active',beginner&&!coupled?false:coupled?(beat.stage===0?i===0||i===2:beat.stage===1||beat.stage===2?i===1||i===3:false):i===FLOW_STEPS[step].chamber);
     if(i<4){leaderPositions.setXYZ(i*2,anchor.x,anchor.y,anchor.z);projected.set(x/width*2-1,1-y/height*2,projected.z).unproject(camera);leaderPositions.setXYZ(i*2+1,hidden?anchor.x:projected.x,hidden?anchor.y:projected.y,hidden?anchor.z:projected.z);}
    });leaderPositions.needsUpdate=true;
    if(!showFlow){vessel.hidden=true;return;}

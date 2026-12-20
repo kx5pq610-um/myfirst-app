@@ -9,3 +9,17 @@ export function heartCycle(phase:number){
  return {phase:p,atrial,ventricular,avOpen,outletOpen,stage,
   text:['心房が縮む：心室へ血液が入る','ドッ：房室弁が閉じ、心室が縮み始める','左右の心室が縮む：肺と全身へ送り出す','クン：出口の弁が閉じ、心室がゆるむ','心室がふくらむ：血液が流れ込む'][stage]};
 }
+
+// Give each teaching step two seconds. Normal playback uses the unwarped phase.
+export function lessonPhase(progress:number){
+ const t=Math.max(0,Math.min(1,progress))*3;
+ return t<1?t*.14:t<2?.14+(t-1)*.34:.48+(t-2)*.52;
+}
+export function lessonPosition(phase:number){
+ return (phase<.14?phase/.14:phase<.48?1+(phase-.14)/.34:2+(phase-.48)/.52)/3;
+}
+export function advanceBeat(phase:number,seconds:number,slow:boolean,bpm:number,single:boolean){
+ const next=slow?lessonPosition(phase)+seconds/6:phase+seconds*bpm/60;
+ const done=single&&next>=1;
+ return {phase:done?1:slow?lessonPhase(next%1):next%1,done};
+}

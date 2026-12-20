@@ -1,0 +1,53 @@
+.circulation{position:fixed;inset:10px;z-index:100;background:#fff;color:#203f47;display:flex;flex-direction:column;overflow:hidden;border:1px solid #bfcecf;border-radius:16px;box-shadow:0 15px 70px #22313740}
+.circulation header,.trip-title,.trip-controls{display:flex;align-items:center;gap:8px}
+.circulation header{padding:10px 18px;border-bottom:1px solid #dae4e2}
+.circulation h2,.circulation h3{font-weight:700;font-size:21px;margin:0 auto 0 0}
+.circulation h3{font-size:18px}
+.circulation button:not([data-slot]){font-size:14px;font-weight:600;border:1px solid #c6d7d7;padding:8px 12px;min-height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:5px;background:white;color:#234c54}
+.circulation button:not([data-slot]):hover{background:#eaf4f2}
+.circulation svg.lucide{width:18px;height:18px;flex-shrink:0}
+.circulation-layout{min-height:0;flex:1;display:grid;grid-template-columns:minmax(0,1fr) clamp(360px,34vw,440px)}
+.circuit-stage{background:#f5faf9;display:flex;flex-direction:column;align-items:center;min-height:0;padding:5px 8px 10px}
+.circuit-art,.chest-view{width:100%;min-height:0;flex:1}
+.circuit-art [role=button]{cursor:pointer;outline:none}
+.circuit-art [aria-pressed=true] .target-edge{stroke:#ffce4b;stroke-width:8;filter:drop-shadow(0 2px 3px #734e1744)}
+.circuit-art [role=button]:focus-visible .target-edge,.circuit-art [role=button]:hover .target-edge{stroke:#073c46;stroke-width:5}
+.circuit-art text{user-select:none}
+.chest-view{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.chest-view svg{min-height:0;max-width:640px;flex:1}
+.circuit-stage p{font-size:14px;margin:8px auto 0}
+.flow-key{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px 20px;font-size:14px}
+.flow-key b:first-child{color:#186799}.flow-key b+b{color:#b63646}.flow-key span{font-size:12px}
+.circulation aside{border-left:1px solid #dae4e2;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:16px}
+.circulation .locate:not([data-slot]){flex:none;display:grid;grid-template-columns:32% 1fr;text-align:left;font-weight:400;gap:12px;padding:12px;line-height:1.6;background:#f4f8f7}
+.locate svg{width:100%}.locate strong{display:block;font-size:17px}
+.locate small{display:flex;align-items:center;gap:4px;color:#10645d;font-weight:700;margin-top:4px;font-size:13px}
+.trip{display:grid;gap:10px}
+.trip-title button:not([data-slot]){font-size:13px;border:none;min-height:36px;padding:4px}
+.trip-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.trip-steps button:not([data-slot]){padding:5px 0;font-size:15px}
+.trip-steps span{font-size:12px;border:1px solid currentColor;border-radius:100%;width:20px;line-height:18px}
+.circulation .trip-steps button[aria-pressed=true]{background:#fff4cd;border:2px solid #d99809;color:#553d0b}
+.trip-note{padding:12px 14px;border-radius:10px;background:#eff6f4;min-height:132px}
+.trip-note strong{font-size:17px}
+.trip-note p,.trip-summary p{font-size:15px;line-height:1.65;margin:4px 0 0}
+.trip-controls button:not([data-slot]){flex:1;padding:8px 2px}
+.trip-controls .trip-play:not([data-slot]),.trip-controls .trip-play:not([data-slot]):hover{flex:1.7;background:#205e66;color:white;min-height:46px}
+.trip-summary{border-top:1px solid #d6e2e1;padding-top:6px}
+.trip-summary b{margin-right:12px}.trip-summary small{display:block;font-size:13px;margin-top:8px}
+@media(max-height:700px){.circulation aside{gap:6px;padding:8px 12px}.trip{gap:6px}.trip-note{padding:8px 12px;min-height:116px}.circulation .locate:not([data-slot]){padding:7px}.circulation header{padding:5px 12px}}
+@media(max-width:800px){
+ .circulation{inset:0;border-radius:0}.circulation header{padding:5px 8px;gap:5px}.circulation h2{font-size:16px}.circulation header button:not([data-slot]){font-size:12px;padding:4px 7px}
+ .circulation-layout{display:flex;flex-direction:column;overflow:auto}.circuit-stage{height:min(48dvh,92vw);min-height:322px;flex:none;padding:0 2px 4px}
+ .flow-key{gap:0 12px;font-size:12px}.flow-key span{font-size:10px}.circulation aside{flex:1;padding:8px;gap:8px}
+ .trip{order:-1;gap:6px}.trip-note{padding:6px 10px;min-height:0}.trip-note p{font-size:14px}.trip-note strong{font-size:15px}
+ .circulation .locate:not([data-slot]){padding:5px 10px;grid-template-columns:24% 1fr}.trip-steps button:not([data-slot]){min-height:37px}
+}
+@media(max-width:800px) and (max-height:640px){.circulation aside{overflow:visible;flex:none}}
+@media(max-height:670px) and (min-width:801px){
+ .trip-summary p,.trip-note p{font-size:14px;line-height:1.5}
+ .trip-summary small{margin-top:4px;font-size:12px}
+ .trip-note{min-height:106px}
+}
+.circulation header button.beat-open:not([data-slot]){background:#205e66;color:white}
+@media(max-width:510px){.circulation header{flex-wrap:wrap}.circulation h2{flex:1 0 75%}.circulation header button:not(:last-child){order:1;flex:auto}}

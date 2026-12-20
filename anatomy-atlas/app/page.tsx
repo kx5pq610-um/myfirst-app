@@ -15,6 +15,7 @@ import {DEFAULT_VISIBLE,LEARNING_LAYERS,LEARNING_VISIBLE_SYSTEMS,ORGAN_VISIBLE_S
 import LearningPanel,{type Lesson,type LessonId} from './learning';
 import {SCHOOL_TOPICS,observationIds,type Observation} from './school-curriculum';
 import OrganModel from './organ-model';
+import Circulation from './circulation';
 import EarModel from './ear-model';
 import SenseModel from './sense-model';
 import type {Sense} from './sense-data';
@@ -119,6 +120,7 @@ export default function Home(){
   {schoolGuide&&!state.inspection&&!lessonOpen&&!organModel&&<aside className="school-observation-guide glass" aria-label="授業の観察ポイント"><button className="school-guide-close" aria-label="観察ポイントを閉じる" onClick={()=>setSchoolGuide(null)}>×</button><strong>{schoolGuide.title}</strong><p>{schoolGuide.hint}</p><button onClick={()=>{setDetails(false);setPanel(null);setLessonOpen(true);}}>学習図・説明へ戻る</button><p><small>ドラッグで回転し、位置と形を確かめよう。</small></p></aside>}
   {atlas&&organModel&&(organModel==='nose'||(middle&&!advanced&&organModel!=='heart')?
    <SenseModel key={organModel} atlas={atlas} kind={organModel} onClose={closeModel} onDetail={()=>setAdvanced(true)}/>:
+   organModel==='heart'&&middle?<Circulation atlas={atlas} onClose={closeModel}/>:
    organModel==='ear'?<EarModel onClose={closeModel} backToIntro={advanced}/>:
    <OrganModel middleHeart={middle} key={organModel} atlas={atlas} kind={organModel} onClose={closeModel}/>)}
   <nav className="view-controls glass" aria-label="視点コントロール">{(['three-quarter','front','side','back'] as View[]).map((v,i)=><Button variant="ghost" key={v} className={state.view===v?'active':''} aria-pressed={state.view===v} onClick={()=>setState(s=>({...s,view:v,reset:s.reset+1}))} title={`${viewNames[v]}から見る`} aria-label={`${viewNames[v]}から見る`}><span>{['斜め','正面','側面','背面'][i]}</span></Button>)}<i/><Button variant="ghost" aria-label="拡大" title="拡大" onClick={()=>zoom(.82)}><ZoomIn size={17}/></Button><Button variant="ghost" aria-label="縮小" title="縮小" onClick={()=>zoom(1.22)}><ZoomOut size={17}/></Button><Button variant="ghost" aria-label="視点と表示をリセット" title="リセット" onClick={reset}><RotateCcw size={17}/></Button></nav>
